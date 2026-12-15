@@ -15,28 +15,57 @@ class ShiftScheduleTest {
 
     @Test fun `expected results from the specification`() {
         val expected = listOf(
-            d(2026, 12, 15) to "OFF 4",
-            d(2026, 12, 16) to "07–15",
-            d(2026, 12, 17) to "07–15",
-            d(2026, 12, 18) to "15–23",
-            d(2026, 12, 19) to "15–23",
-            d(2026, 12, 20) to "23–07",
-            d(2026, 12, 21) to "23–07",
-            d(2026, 12, 22) to "OFF · END 07:00",
-            d(2026, 12, 23) to "OFF",
-            d(2026, 12, 26) to "07–15",
+            d(2026, 12, 15) to "FREE 4",
+            d(2026, 12, 16) to "1st",
+            d(2026, 12, 17) to "2nd",
+            d(2026, 12, 18) to "1st",
+            d(2026, 12, 19) to "2nd",
+            d(2026, 12, 20) to "1st",
+            d(2026, 12, 21) to "2nd",
+            d(2026, 12, 22) to "FREE 1",
+            d(2026, 12, 23) to "FREE 2",
+            d(2026, 12, 24) to "FREE 3",
+            d(2026, 12, 25) to "FREE 4",
+            d(2026, 12, 26) to "1st",
         )
-        for ((date, text) in expected) {
-            val info = s.shiftOn(date)
-            val actual = if (text == "OFF") info.badgeLabel else info.description
-            assertEquals("for $date", text, actual)
-        }
-        assertEquals(4, s.shiftOn(d(2026, 12, 15)).offOrdinal)
-        assertEquals(ShiftType.OFF, s.shiftOn(d(2026, 12, 15)).type)
-        assertEquals(10, s.shiftOn(d(2026, 12, 15)).cycleDay)
+        for ((date, text) in expected) assertEquals("for $date", text, s.shiftOn(date).badgeLabel)
+        val off4 = s.shiftOn(d(2026, 12, 15))
+        assertEquals(ShiftType.OFF, off4.type)
+        assertEquals(4, off4.ordinal)
+        assertEquals(10, off4.cycleDay)
         assertTrue(s.shiftOn(d(2026, 12, 22)).endsNightShift)
+        assertTrue(s.shiftOn(d(2026, 12, 22)).hasIcon) // moon: the night ends that morning
         assertFalse(s.shiftOn(d(2026, 12, 23)).endsNightShift)
-        assertEquals(2, s.shiftOn(d(2026, 12, 23)).offOrdinal)
+        assertFalse(s.shiftOn(d(2026, 12, 23)).hasIcon)
+        assertTrue(s.shiftOn(d(2026, 12, 16)).hasIcon)
+    }
+
+    @Test fun `compact labels and descriptions`() {
+        assertEquals(listOf("1", "2", "1", "2", "1", "2", "F1", "F2", "F3", "F4"),
+            s.shiftsBetween(d(2026, 12, 16), d(2026, 12, 25)).map { it.compactLabel })
+        assertEquals("☀ 1st morning", s.shiftOn(d(2026, 12, 16)).description)
+        assertEquals("◒ 2nd afternoon", s.shiftOn(d(2026, 12, 19)).description)
+        assertEquals("☾ 2nd night", s.shiftOn(d(2026, 12, 21)).description)
+        assertEquals("Free day 1 · after nights", s.shiftOn(d(2026, 12, 22)).description)
+        assertEquals("Free day 3", s.shiftOn(d(2026, 12, 24)).description)
+        assertEquals(listOf("1st", "2nd", "3rd", "4th", "11th", "12th", "13th", "21st", "22nd"),
+            listOf(1, 2, 3, 4, 11, 12, 13, 21, 22).map { ShiftInfo.ordinalOf(it) })
+    }
+
+    @Test fun `ordinals follow exceptions`() {
+        // An extra day off on the 2nd morning: the 1st morning stays 1st, rest days count on from the cycle.
+        val o = s.copy(overrides = mapOf(d(2026, 12, 17) to ShiftOverride(ShiftType.OFF)))
+        assertEquals("1st", o.shiftOn(d(2026, 12, 16)).badgeLabel)
+        assertEquals("FREE 1", o.shiftOn(d(2026, 12, 17)).badgeLabel)
+        assertEquals("1st", o.shiftOn(d(2026, 12, 18)).badgeLabel)
+        // Swapping the 15th (normally FREE 4) to a morning makes the 16th the 2nd morning.
+        val m = s.copy(overrides = mapOf(d(2026, 12, 15) to ShiftOverride(ShiftType.DAY)))
+        assertEquals("1st", m.shiftOn(d(2026, 12, 15)).badgeLabel)
+        assertEquals("2nd", m.shiftOn(d(2026, 12, 16)).badgeLabel)
+        assertEquals("3rd", m.shiftOn(d(2026, 12, 17)).badgeLabel)
+        // A whole cycle of free days still terminates (run length is capped).
+        val allOff = ShiftSchedule(pattern = listOf(ShiftType.OFF))
+        assertTrue(allOff.shiftOn(d(2027, 1, 1)).ordinal >= 1)
     }
 
     @Test fun `cycle repeats every ten days forwards and backwards`() {
@@ -119,13 +148,14 @@ class ShiftScheduleTest {
         assertTrue(leave.isOverride)
         assertEquals("Vacation", leave.note)
         assertEquals("LEAVE", leave.badgeLabel)
+        assertEquals(1, leave.ordinal)
         assertEquals(ShiftType.EVENING, o.shiftOn(d(2026, 12, 19)).type)
         // An extra night shift on the 24th makes the 25th an "END 07:00" rest day.
         assertEquals(ShiftType.NIGHT, o.shiftOn(d(2026, 12, 24)).type)
-        assertEquals("OFF · END 07:00", o.shiftOn(d(2026, 12, 25)).badgeLabel)
+        assertEquals("FREE 1", o.shiftOn(d(2026, 12, 25)).badgeLabel)
         // Swapping away the last night removes the END marker.
         val noNight = s.copy(overrides = mapOf(d(2026, 12, 21) to ShiftOverride(ShiftType.OFF)))
-        assertEquals("OFF", noNight.shiftOn(d(2026, 12, 22)).badgeLabel)
+        assertEquals("FREE 2", noNight.shiftOn(d(2026, 12, 22)).badgeLabel)
         assertEquals(ShiftType.OFF, noNight.shiftOn(d(2026, 12, 21)).type)
     }
 
@@ -143,6 +173,6 @@ class ShiftScheduleTest {
 
     @Test fun `ranges list every day`() {
         val list = s.shiftsBetween(d(2026, 12, 19), d(2026, 12, 23))
-        assertEquals(listOf("15–23", "23–07", "23–07", "OFF · END 07:00", "OFF"), list.map { it.badgeLabel })
+        assertEquals(listOf("2nd", "1st", "2nd", "FREE 1", "FREE 2"), list.map { it.badgeLabel })
     }
 }

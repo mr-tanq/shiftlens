@@ -4,12 +4,12 @@ import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 
 /** The kinds of day that can appear in the schedule. */
-enum class ShiftType(val code: Char, val label: String, val shortLabel: String) {
-    DAY('D', "07–15", "07"),
-    EVENING('E', "15–23", "15"),
-    NIGHT('N', "23–07", "23"),
-    OFF('O', "OFF", "OFF"),
-    LEAVE('L', "LEAVE", "LV");
+enum class ShiftType(val code: Char, val label: String, val shortLabel: String, val displayName: String, val symbol: String) {
+    DAY('D', "07–15", "07", "Morning", "☀"),
+    EVENING('E', "15–23", "15", "Afternoon", "◒"),
+    NIGHT('N', "23–07", "23", "Night", "☾"),
+    OFF('O', "FREE", "F", "Free", ""),
+    LEAVE('L', "LEAVE", "LV", "Leave", "");
 
     val isWork: Boolean get() = this == DAY || this == EVENING || this == NIGHT
 
@@ -29,27 +29,55 @@ data class ShiftInfo(
     val type: ShiftType,
     /** 1-based day of the cycle, regardless of overrides. */
     val cycleDay: Int,
-    /** For rest days coming from the cycle: which rest day in a row this is (1-based). */
-    val offOrdinal: Int?,
+    /** Position in the current run of the same kind of day: 1st/2nd morning, free day 1–4... (1-based). */
+    val ordinal: Int,
     /** True on a rest/leave day whose previous day was a night shift (you finish at 07:00). */
     val endsNightShift: Boolean,
     val isOverride: Boolean,
     val note: String = "",
 ) {
-    /** Text shown on the overlay badge. */
+    /** "1st", "2nd", "3rd"... */
+    val ordinalText: String get() = ordinalOf(ordinal)
+
+    /**
+     * Badge text drawn after the shift icon: "1st", "2nd", "FREE 2". No times: the icon and colour say
+     * which shift it is. The free day right after the nights gets a moon icon (the night ends that morning).
+     */
     val badgeLabel: String
-        get() = if (endsNightShift) "${type.label} · END 07:00" else type.label
-
-    /** Compact text used when several days share one badge. */
-    val compactLabel: String
-        get() = type.shortLabel
-
-    /** Longer description for the app UI. */
-    val description: String
-        get() = buildString {
-            append(badgeLabel)
-            if (type == ShiftType.OFF && offOrdinal != null && !isOverride && !endsNightShift) append(" $offOrdinal")
+        get() = when (type) {
+            ShiftType.DAY, ShiftType.EVENING, ShiftType.NIGHT -> ordinalText
+            ShiftType.OFF -> "FREE $ordinal"
+            ShiftType.LEAVE -> "LEAVE"
         }
+
+    /** Compact text after the icon when several days share one badge: "1", "2", "F3". */
+    val compactLabel: String
+        get() = when (type) {
+            ShiftType.DAY, ShiftType.EVENING, ShiftType.NIGHT -> "$ordinal"
+            ShiftType.OFF -> "F$ordinal"
+            ShiftType.LEAVE -> "LV"
+        }
+
+    /** Plain-text description with a unicode symbol, for places that cannot draw icons (tile, lists). */
+    val description: String
+        get() = when (type) {
+            ShiftType.DAY, ShiftType.EVENING, ShiftType.NIGHT -> "${type.symbol} $ordinalText ${type.displayName.lowercase()}"
+            ShiftType.OFF -> "Free day $ordinal" + if (endsNightShift) " · after nights" else ""
+            ShiftType.LEAVE -> "Leave" + if (endsNightShift) " · after nights" else ""
+        }
+
+    /** Whether the badge starts with an icon (work shifts, and the free day right after nights). */
+    val hasIcon: Boolean get() = type.isWork || endsNightShift
+
+    companion object {
+        fun ordinalOf(n: Int): String = n.toString() + when {
+            n % 100 in 11..13 -> "th"
+            n % 10 == 1 -> "st"
+            n % 10 == 2 -> "nd"
+            n % 10 == 3 -> "rd"
+            else -> "th"
+        }
+    }
 }
 
 /**
@@ -89,12 +117,14 @@ data class ShiftSchedule(
         val type = override?.type ?: pattern[index]
         val prev = typeOn(date.minusDays(1))
         val endsNight = (type == ShiftType.OFF || type == ShiftType.LEAVE) && prev == ShiftType.NIGHT
-        val ordinal = if (override == null && type == ShiftType.OFF) offOrdinalAt(index) else null
+        var ordinal = 1
+        var back = date.minusDays(1)
+        while (ordinal < MAX_RUN && typeOn(back) == type) { ordinal++; back = back.minusDays(1) }
         return ShiftInfo(
             date = date,
             type = type,
             cycleDay = index + 1,
-            offOrdinal = ordinal,
+            ordinal = ordinal,
             endsNightShift = endsNight,
             isOverride = override != null,
             note = override?.note ?: "",
@@ -111,17 +141,6 @@ data class ShiftSchedule(
         return out
     }
 
-    private fun offOrdinalAt(index: Int): Int {
-        if (pattern.all { it == ShiftType.OFF }) return index + 1
-        var n = 0
-        var i = index
-        while (pattern[i] == ShiftType.OFF) {
-            n++
-            i = Math.floorMod(i - 1, cycleLength)
-        }
-        return n
-    }
-
     /** Re-anchors the cycle so that [date] is cycle day [day] while keeping everything else. */
     fun withDayOn(date: LocalDate, day: Int): ShiftSchedule = copy(referenceDate = date, referenceDay = day)
 
@@ -130,6 +149,8 @@ data class ShiftSchedule(
         copy(overrides = overrides.filterKeys { !it.isBefore(today.minusDays(1)) })
 
     companion object {
+        private const val MAX_RUN = 400
+
         val DEFAULT_PATTERN: List<ShiftType> = listOf(
             ShiftType.DAY, ShiftType.DAY,
             ShiftType.EVENING, ShiftType.EVENING,

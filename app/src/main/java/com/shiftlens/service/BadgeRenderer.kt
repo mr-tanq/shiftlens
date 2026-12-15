@@ -9,24 +9,20 @@ import com.shiftlens.core.BadgeMeasurer
 import com.shiftlens.core.ShiftInfo
 import com.shiftlens.core.ShiftType
 
-/** Colours of the visual language: green OFF, yellow 07–15, orange 15–23, blue 23–07. */
+/** Colours (as in the phone calendar): light blue morning, orange afternoon, purple night, green free. */
 object ShiftColors {
     fun fill(t: ShiftType): Int = when (t) {
+        ShiftType.DAY -> 0xFF2F8BE6.toInt()
+        ShiftType.EVENING -> 0xFFF28C1E.toInt()
+        ShiftType.NIGHT -> 0xFF8B5CF6.toInt()
         ShiftType.OFF -> 0xFF2E9E5B.toInt()
         ShiftType.LEAVE -> 0xFF1E8C74.toInt()
-        ShiftType.DAY -> 0xFFF7C948.toInt()
-        ShiftType.EVENING -> 0xFFF2862E.toInt()
-        ShiftType.NIGHT -> 0xFF2F66E0.toInt()
     }
 
     fun text(t: ShiftType): Int = when (t) {
-        ShiftType.DAY -> 0xFF2B2100.toInt()
         ShiftType.EVENING -> 0xFF2A1200.toInt()
         else -> Color.WHITE
     }
-
-    /** Accent used to mark "you finish a night shift at 07:00 this morning". */
-    val nightEnd: Int = 0xFF2F66E0.toInt()
 }
 
 /**
@@ -51,7 +47,8 @@ class BadgeRenderer(private val density: Float) : BadgeMeasurer {
     private var padH = 0f
     private var height = 0f
     private var segGap = 0f
-    private var stripe = 0f
+    private var iconSize = 0f
+    private var iconGap = 0f
 
     init { updateMetrics() }
 
@@ -59,31 +56,33 @@ class BadgeRenderer(private val density: Float) : BadgeMeasurer {
         val s = density * scale
         textPaint.textSize = 10.5f * s
         padH = 5.5f * s
-        height = 16f * s
+        height = 17f * s
         segGap = 1f * density
-        stripe = 3f * s
+        iconSize = 10.5f * s
+        iconGap = 3f * s
     }
 
-    private fun labels(shifts: List<ShiftInfo>): List<String> = when {
-        shifts.size == 1 -> listOf(shifts[0].badgeLabel)
-        shifts.size <= 3 -> shifts.map { it.type.label }
-        else -> shifts.take(MAX_SEGMENTS).map { it.compactLabel } +
-            (if (shifts.size > MAX_SEGMENTS) listOf("+${shifts.size - MAX_SEGMENTS}") else emptyList())
+    private class Segment(val info: ShiftInfo?, val text: String, val icon: Boolean)
+
+    private fun segments(shifts: List<ShiftInfo>): List<Segment> = when {
+        shifts.size == 1 -> listOf(Segment(shifts[0], shifts[0].badgeLabel, shifts[0].hasIcon))
+        else -> shifts.take(MAX_SEGMENTS).map { Segment(it, it.compactLabel, it.type.isWork) } +
+            (if (shifts.size > MAX_SEGMENTS) listOf(Segment(null, "+${shifts.size - MAX_SEGMENTS}", false)) else emptyList())
     }
 
-    private fun segmentWidth(label: String, endsNight: Boolean): Float =
-        textPaint.measureText(label) + 2 * padH + if (endsNight) stripe + padH * 0.4f else 0f
+    private fun segmentWidth(seg: Segment): Float =
+        textPaint.measureText(seg.text) + 2 * padH + if (seg.icon) iconSize + iconGap else 0f
 
     override fun measure(shifts: List<ShiftInfo>): Pair<Int, Int> {
-        val ls = labels(shifts)
+        val segs = segments(shifts)
         var w = 0f
-        ls.forEachIndexed { i, l -> w += segmentWidth(l, shifts.getOrNull(i)?.endsNightShift == true && ls.size == 1) }
-        w += segGap * (ls.size - 1)
+        segs.forEach { w += segmentWidth(it) }
+        w += segGap * (segs.size - 1)
         return Pair(kotlin.math.ceil(w).toInt() + 2, kotlin.math.ceil(height).toInt() + 2)
     }
 
     fun draw(canvas: Canvas, left: Float, top: Float, shifts: List<ShiftInfo>) {
-        val ls = labels(shifts)
+        val segs = segments(shifts)
         val (w, h) = measure(shifts)
         val alpha = (opacity * 255).toInt().coerceIn(0, 255)
         val l = left + 1
@@ -104,29 +103,23 @@ class BadgeRenderer(private val density: Float) : BadgeMeasurer {
         clipPath.addRoundRect(clipRect, radius, radius, android.graphics.Path.Direction.CW)
         canvas.clipPath(clipPath)
         var x = l
-        ls.forEachIndexed { i, label ->
-            val info = shifts.getOrNull(i)
-            val type = info?.type
-            val endsNight = info?.endsNightShift == true
-            val single = ls.size == 1
-            val sw = segmentWidth(label, endsNight && single)
-            val segRight = if (i == ls.lastIndex) r else x + sw
+        segs.forEachIndexed { i, seg ->
+            val type = seg.info?.type
+            val sw = segmentWidth(seg)
+            val segRight = if (i == segs.lastIndex) r else x + sw
             fillPaint.color = if (type != null) ShiftColors.fill(type) else 0xFF5F6368.toInt()
             fillPaint.alpha = alpha
             canvas.drawRect(x, t, segRight, b, fillPaint)
+            val fg = if (type != null) ShiftColors.text(type) else Color.WHITE
+            val fgA = (fg and 0x00FFFFFF) or (alpha shl 24)
             var tx = x + padH
-            if (endsNight) {
-                // Blue stripe: the night shift ends at 07:00 that morning.
-                fillPaint.color = ShiftColors.nightEnd
-                fillPaint.alpha = alpha
-                val sw2 = if (single) stripe + padH * 0.4f else stripe
-                canvas.drawRect(x, t, x + sw2, b, fillPaint)
-                if (single) tx += stripe + padH * 0.4f
+            if (seg.icon && type != null) {
+                ShiftIcons.draw(canvas, type, tx + iconSize / 2f, (t + b) / 2f, iconSize, fgA, seg.info.endsNightShift)
+                tx += iconSize + iconGap
             }
-            textPaint.color = if (type != null) ShiftColors.text(type) else Color.WHITE
-            textPaint.alpha = alpha
+            textPaint.color = fgA
             val baseline = (t + b) / 2f - (textPaint.descent() + textPaint.ascent()) / 2f
-            canvas.drawText(label, tx, baseline, textPaint)
+            canvas.drawText(seg.text, tx, baseline, textPaint)
             x = segRight + segGap
         }
         canvas.restore()

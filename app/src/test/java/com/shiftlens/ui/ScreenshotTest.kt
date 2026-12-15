@@ -51,19 +51,19 @@ class ScreenshotTest {
         val density = 3f
         val r = BadgeRenderer(density)
         val s = ShiftSchedule()
-        val bmp = Bitmap.createBitmap(1080, 900, Bitmap.Config.ARGB_8888)
+        val bmp = Bitmap.createBitmap(1400, 1300, Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 16 * density }
         val start = LocalDate.of(2026, 12, 16)
         for ((half, dark) in listOf(0 to false, 1 to true)) {
-            val x0 = half * 540f
+            val x0 = half * 700f
             val bg = Paint().apply { color = if (dark) Color.rgb(20, 22, 28) else Color.WHITE }
-            c.drawRect(x0, 0f, x0 + 540f, 900f, bg)
+            c.drawRect(x0, 0f, x0 + 700f, 1300f, bg)
             paint.color = if (dark) Color.rgb(232, 234, 237) else Color.rgb(32, 33, 36)
             var y = 70f
-            for (i in 0 until 7) {
+            for (i in 0 until 10) {
                 val d = start.plusDays(i.toLong())
-                val label = "${d.dayOfMonth} Dec 2026"
+                val label = "${d.dayOfMonth} Dec"
                 c.drawText(label, x0 + 30f, y, paint)
                 val shifts = s.shiftsBetween(d, d)
                 val (_, h) = r.measure(shifts)
@@ -71,9 +71,9 @@ class ScreenshotTest {
                 r.draw(c, x0 + 30f + paint.measureText(label) + 12f, cy - h / 2f, shifts)
                 y += 100f
             }
-            val label = "18–22 Dec"
+            val label = "19–23 Dec"
             c.drawText(label, x0 + 30f, y, paint)
-            val shifts = s.shiftsBetween(LocalDate.of(2026, 12, 18), LocalDate.of(2026, 12, 22))
+            val shifts = s.shiftsBetween(LocalDate.of(2026, 12, 19), LocalDate.of(2026, 12, 23))
             val (_, h) = r.measure(shifts)
             r.draw(c, x0 + 30f + paint.measureText(label) + 12f, y + (paint.ascent() + paint.descent()) / 2 - h / 2f, shifts)
         }

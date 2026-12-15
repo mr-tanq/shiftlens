@@ -1,5 +1,6 @@
 package com.shiftlens.ui
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -34,6 +35,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.toArgb
+import com.shiftlens.service.ShiftIcons
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -44,31 +49,53 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
 
+/** Shift icon (sun, sunset, moon) drawn with the same vectors as the overlay badges. */
 @Composable
-fun ShiftPill(type: ShiftType, label: String, modifier: Modifier = Modifier, large: Boolean = false, endsNight: Boolean = false) {
+fun ShiftIcon(type: ShiftType, color: androidx.compose.ui.graphics.Color, size: androidx.compose.ui.unit.Dp, nightEnd: Boolean = false) {
+    Canvas(Modifier.size(size)) {
+        val px = this.size.minDimension
+        drawIntoCanvas { ShiftIcons.draw(it.nativeCanvas, type, px / 2f, px / 2f, px, color.toArgb(), nightEnd) }
+    }
+}
+
+@Composable
+fun ShiftPill(
+    type: ShiftType,
+    label: String,
+    modifier: Modifier = Modifier,
+    large: Boolean = false,
+    icon: Boolean = type.isWork,
+    nightEnd: Boolean = false,
+) {
     Row(
         modifier
             .clip(RoundedCornerShape(50))
-            .background(shiftFill(type)),
+            .background(shiftFill(type))
+            .padding(horizontal = if (large) 16.dp else 9.dp, vertical = if (large) 7.dp else 3.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (endsNight) {
-            Box(Modifier.width(if (large) 6.dp else 4.dp).height(if (large) 36.dp else 22.dp).background(shiftFill(ShiftType.NIGHT)))
+        if (icon) {
+            ShiftIcon(type, shiftOnFill(type), if (large) 22.dp else 13.dp, nightEnd)
+            Spacer(Modifier.width(if (large) 8.dp else 5.dp))
         }
         Text(
             label,
             color = shiftOnFill(type),
             fontWeight = FontWeight.Bold,
             fontSize = if (large) 20.sp else 12.sp,
-            modifier = Modifier.padding(horizontal = if (large) 16.dp else 9.dp, vertical = if (large) 6.dp else 3.dp),
             maxLines = 1,
         )
     }
 }
 
+/** Pill for a resolved day: "☀ 1st", "FREE 2", "☾ FREE 1". */
 @Composable
 fun ShiftPill(info: ShiftInfo, modifier: Modifier = Modifier, large: Boolean = false) =
-    ShiftPill(info.type, info.badgeLabel, modifier, large, info.endsNightShift)
+    ShiftPill(info.type, info.badgeLabel, modifier, large, info.hasIcon, info.endsNightShift)
+
+/** Pill for a kind of day (cycle editor, exceptions): "☀ Morning", "Free". */
+@Composable
+fun ShiftTypePill(type: ShiftType, modifier: Modifier = Modifier) = ShiftPill(type, type.displayName, modifier)
 
 @Composable
 fun Section(title: String? = null, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {

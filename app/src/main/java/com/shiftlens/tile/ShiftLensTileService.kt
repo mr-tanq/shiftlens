@@ -56,7 +56,7 @@ class ShiftLensTileService : TileService() {
         if (Build.VERSION.SDK_INT >= 29) {
             tile.subtitle = when {
                 !serviceOn -> "Tap to set up"
-                else -> "Today ${today.badgeLabel}"
+                else -> "Today: ${today.description}"
             }
         }
         tile.updateTile()

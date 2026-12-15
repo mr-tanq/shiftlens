@@ -127,10 +127,8 @@ private fun HomeScreen(
             Spacer(Modifier.height(10.dp))
             Text(
                 buildString {
-                    append("Cycle day ${todayShift.cycleDay} of ${schedule.cycleLength}")
-                    if (todayShift.type == ShiftType.OFF && todayShift.offOrdinal != null && !todayShift.isOverride) {
-                        append(" · rest day ${todayShift.offOrdinal}")
-                    }
+                    append(todayShift.description.removePrefix(todayShift.type.symbol).trim().replaceFirstChar { it.uppercase() })
+                    append(" · cycle day ${todayShift.cycleDay} of ${schedule.cycleLength}")
                     if (todayShift.isOverride) append(" · exception${if (todayShift.note.isNotBlank()) ": ${todayShift.note}" else ""}")
                 },
                 style = MaterialTheme.typography.bodySmall,
@@ -240,13 +238,18 @@ fun ShiftCalendar(settings: Settings, today: LocalDate, weeks: Int, onDay: (Loca
                                 .background(shiftFill(info.type)),
                             contentAlignment = Alignment.Center,
                         ) {
-                            Text(
-                                info.type.shortLabel,
-                                color = shiftOnFill(info.type),
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.Bold,
-                                modifier = Modifier.padding(vertical = 2.dp),
-                            )
+                            Row(Modifier.padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                                if (info.hasIcon) {
+                                    ShiftIcon(info.type, shiftOnFill(info.type), 10.dp, info.endsNightShift)
+                                    Spacer(Modifier.width(2.dp))
+                                }
+                                Text(
+                                    info.compactLabel,
+                                    color = shiftOnFill(info.type),
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                            }
                         }
                     }
                 }

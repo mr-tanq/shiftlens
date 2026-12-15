@@ -168,7 +168,7 @@ fun ScheduleScreen(settings: Settings, today: LocalDate, repo: SettingsRepositor
                     FilterChip(
                         selected = i == todayDay,
                         onClick = { repo.setReference(today, i) },
-                        label = { Text("$i · ${t.shortLabel}") },
+                        label = { Text("$i · ${t.displayName}") },
                     )
                 }
             }
@@ -210,7 +210,7 @@ fun ScheduleScreen(settings: Settings, today: LocalDate, repo: SettingsRepositor
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text("Day ${i + 1}", Modifier.weight(1f))
-                    ShiftPill(t, t.label)
+                    ShiftTypePill(t)
                 }
             }
             Spacer(Modifier.height(8.dp))
@@ -266,12 +266,12 @@ fun ExceptionsScreen(settings: Settings, today: LocalDate, repo: SettingsReposit
                             val normal = ShiftSchedule(settings.schedule.pattern, settings.schedule.referenceDate, settings.schedule.referenceDay)
                                 .shiftOn(date)
                             Text(
-                                "Normally ${normal.type.label}" + if (o.note.isNotBlank()) " · ${o.note}" else "",
+                                "Normally ${normal.description}" + if (o.note.isNotBlank()) " · ${o.note}" else "",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
-                        ShiftPill(o.type, o.type.label)
+                        ShiftTypePill(o.type)
                         TextButton(onClick = { repo.removeOverride(date) }) { Text("Remove") }
                     }
                 }
@@ -296,7 +296,7 @@ fun OverrideDialog(initialFrom: LocalDate, schedule: ShiftSchedule, onDismiss: (
         title = { Text("Exception") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Normally: ${ShiftSchedule(schedule.pattern, schedule.referenceDate, schedule.referenceDay).shiftOn(from).type.label}",
+                Text("Normally: ${ShiftSchedule(schedule.pattern, schedule.referenceDate, schedule.referenceDay).shiftOn(from).description}",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = { picking = 1 }) { Text("From ${from.format(shortDate)}") }
@@ -306,7 +306,7 @@ fun OverrideDialog(initialFrom: LocalDate, schedule: ShiftSchedule, onDismiss: (
                 }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     listOf(ShiftType.LEAVE, ShiftType.OFF, ShiftType.DAY, ShiftType.EVENING, ShiftType.NIGHT).forEach { t ->
-                        FilterChip(selected = type == t, onClick = { type = t }, label = { Text(t.label) })
+                        FilterChip(selected = type == t, onClick = { type = t }, label = { Text(if (t.isWork) "${t.symbol} ${t.displayName}" else t.displayName) })
                     }
                 }
                 OutlinedTextField(value = note, onValueChange = { note = it.take(40) }, label = { Text("Note (optional)") }, singleLine = true)

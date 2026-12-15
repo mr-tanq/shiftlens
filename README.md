@@ -4,7 +4,10 @@ ShiftLens is a personal, offline Android overlay app. When a future date shows u
 
 ```
 Into the Grave Festival
-25 June 2027  [OFF]
+25 June 2027  [FREE 2]
+
+Champions League Final
+5 June 2027   [☀ 1st]
 ```
 
 | Home | Setup & consent | Badges (light / dark) |
@@ -13,7 +16,7 @@ Into the Grave Festival
 
 ## Install (Samsung Galaxy / Android 9+)
 
-1. Copy **`dist/ShiftLens-1.0.0.apk`** to the phone (or download the `ShiftLens-apk` artifact from the latest GitHub Actions run) and open it. Allow "Install unknown apps" for the app you opened it from.
+1. Copy **`dist/ShiftLens-1.1.0.apk`** to the phone (or download the `ShiftLens-apk` artifact from the latest GitHub Actions run) and open it. Allow "Install unknown apps" for the app you opened it from.
 2. Open ShiftLens and read the **Permission & privacy** screen.
 3. Tap **I agree — open Accessibility settings** → *Installed apps* → **ShiftLens shift badges** → On.
    - On Android 13+ a sideloaded app's switch may be greyed out ("Restricted setting"). Go to *Settings → Apps → ShiftLens → ⋮ → Allow restricted settings*, then enable it again. The in-app **Open App info** button takes you there.
@@ -23,14 +26,27 @@ Updates install over the old version: every build, local or CI, is signed with t
 
 ## Schedule
 
-The default 10-day cycle is 07–15, 07–15, 15–23, 15–23, 23–07, 23–07, OFF ×4, with **16 Dec 2026 = day 1**. The first rest day after the nights is shown as **OFF · END 07:00**.
+The default 10-day cycle is 07–15, 07–15, 15–23, 15–23, 23–07, 23–07, free ×4, with **16 Dec 2026 = day 1**.
+
+Each badge tells you which day of the run it is:
+
+| Day | Badge |
+|---|---|
+| Morning (light blue) | ☀ 1st, ☀ 2nd |
+| Afternoon (orange) | sunset icon 1st, 2nd |
+| Night (purple) | ☾ 1st, ☾ 2nd |
+| Free (green) | ☾ FREE 1 (moon: the night shift ends that morning), FREE 2, FREE 3, FREE 4 |
+
+No times are shown: the icon and colour tell the shift.
+
+Ordinals follow exceptions too: an extra morning before your two mornings makes them 1st, 2nd, 3rd.
 
 - **Schedule**: change the reference date and its cycle day, or simply tap "Today is cycle day N". Edit the cycle (any length up to 42 days).
 - **Exceptions**: leave, swaps or extra days off for one date or a date range. Tap any day in the calendar to add one. Past exceptions are removed automatically.
 
 All calculations use `LocalDate` calendar-day arithmetic, never milliseconds, so daylight saving, leap years and time zones cannot shift the cycle.
 
-Colours: green = OFF (with a blue stripe for END 07:00), yellow = 07–15, orange = 15–23, blue = 23–07, teal = LEAVE. A date range shows one segment per day (up to 7, then "+N").
+Colours match the phone calendar: light blue = morning, orange = afternoon, purple = night, green = free, teal = leave. Icons are drawn as vectors, so they look the same in every app. A date range shows one compact segment per day (☀1, ☀2, ☾1, F1…; up to 7, then "+N").
 
 ## What is recognised
 
@@ -63,16 +79,16 @@ Requires JDK 17+ and the Android SDK (compileSdk 36). Kotlin 2.2, AGP 8.13, Jetp
 
 ## Tests
 
-50 unit tests, all passing:
+54 unit tests, all passing:
 
 | Suite | Count | Covers |
 |---|---|---|
-| `ShiftScheduleTest` | 9 | spec table (15/12 → OFF 4 … 26/12 → 07–15), cycle repetition ±500k days, leap years, DST (Amsterdam, Athens, New York, hour by hour across the transitions), reference correction, custom cycles, overrides, END 07:00 with overrides, serialisation, expiry |
+| `ShiftScheduleTest` | 11 | spec table (15/12 → FREE 4, 16/12 → ☀ 1st … 22/12 → ☾ FREE 1), 1st/2nd ordinals incl. with exceptions, cycle repetition ±500k days, leap years, DST (Amsterdam, Athens, New York, hour by hour across the transitions), reference correction, custom cycles, overrides, END 07:00 with overrides, serialisation, expiry |
 | `DateDetectorTest` | 14 | numeric formats, 6 languages, weekday validation, year-less dates, ranges incl. cross-month/year, leap days, two-year limit, 19 false-positive cases, multiple dates per text, long texts |
 | `OverlayModelTest` | 15 | placement and fallbacks, ranges, duplicate removal, no overlaps, off-screen/clipped dates, keyboard occlusion, scroll following, app switch clearing, stale-scan rejection, no redraw on identical scans, settings relayout |
 | `NodeScannerTest` (Robolectric) | 12 | the real scanner on real `AccessibilityNodeInfo` trees: anchoring, no badge in long text without char positions, password/payment screens, typed text ignored, invisible nodes, split labels, content descriptions, refresh after scroll, sensitive-app blocking |
 
-`ScreenshotTest` renders the screens above. It runs only with `-Dshiftlens.screenshots=<dir>`.
+`ScreenshotTest` (2) renders the screens above. It runs only with `-Dshiftlens.screenshots=<dir>`.
 
 ## Real limitations
 
