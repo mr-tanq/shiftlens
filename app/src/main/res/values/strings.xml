@@ -1,0 +1,6 @@
+<resources>
+    <string name="app_name">ShiftLens</string>
+    <string name="a11y_label">ShiftLens shift badges</string>
+    <string name="a11y_summary">Shows your work shift next to future dates on screen.</string>
+    <string name="a11y_description">ShiftLens reads the text that apps show on screen, only to find future dates, and draws a small badge with your shift next to each one.\n\nEverything happens on this phone. ShiftLens has no internet permission, stores no screen content and takes no screenshots. Password fields, keyboards, banking, payment and password-manager apps are never read.\n\nYou can pause it any time from the app or the Quick Settings tile.</string>
+</resources>
